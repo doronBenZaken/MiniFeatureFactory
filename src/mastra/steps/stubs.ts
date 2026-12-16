@@ -2,6 +2,9 @@ import { createStep } from '@mastra/core/workflows';
 import { z } from 'zod';
 import { AppName } from '../config';
 import { CodeChange, FeatureSpec, TestSuite } from '../schemas/handoffs';
+import { slugify } from '../slug';
+
+export { slugify };
 
 /**
  * Stand-ins for the agent steps, so the workflow's shape, schemas and approval gate
@@ -20,16 +23,6 @@ export const TestsHandoff = SpecHandoff.extend({ testSuite: TestSuite });
 export const CodeHandoff = TestsHandoff.extend({ codeChange: CodeChange });
 
 export const STUB_NOTE = 'Placeholder from the M0 stub. The real agent runs from M1.';
-
-export function slugify(text: string): string {
-  const slug = text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
-    .replace(/-+$/g, '');
-  return slug || 'feature';
-}
 
 export const productStep = createStep({
   id: 'product',
