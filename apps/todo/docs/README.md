@@ -2,6 +2,8 @@
 
 A small Vite + React + TypeScript app that the feature factory changes.
 
+Live app: https://doronbenzaken.github.io/MiniFeatureFactory/
+
 ## What it does
 
 - Add a todo from the "New todo" field. Blank titles are ignored.
@@ -19,4 +21,20 @@ A small Vite + React + TypeScript app that the feature factory changes.
 ```sh
 pnpm --filter @starter/todo dev     # local dev server
 pnpm --filter @starter/todo check   # typecheck, lint and tests
+```
+
+## Deploys
+
+The app is published on GitHub Pages by `.github/workflows/deploy-todo.yml`.
+
+- It runs on every push to `main` that touches `apps/todo/`, `pnpm-lock.yaml` or the workflow itself. You can also start it by hand from the Actions tab ("Deploy todo app to GitHub Pages", then "Run workflow").
+- It runs the todo app's typecheck, lint and tests first, so a failing check stops the deploy and the live app stays on the last good version.
+- It builds with the base path `/MiniFeatureFactory/`, because Pages serves the site under the repository's name.
+- One-time setup: in the repository's Settings > Pages, set "Source" to "GitHub Actions".
+
+To try the Pages build locally:
+
+```sh
+pnpm --filter @starter/todo build --base=/MiniFeatureFactory/
+pnpm --filter @starter/todo exec vite preview --base=/MiniFeatureFactory/
 ```
