@@ -31,20 +31,23 @@ The agents (product, testing, coder) are listed under Agents. Chatting with them
 - **Tests first.** The testing agent writes failing tests from the acceptance criteria before any code exists, and the coder can't edit tests, so it can't pass by weakening them.
 - **No shell for agents.** Typecheck, lint, tests and the diff run as plain workflow steps (`src/mastra/checks/`), and agents get their results as data.
 - **Human gates.** Approval steps call `suspend()` and continue on `run.resume()`, with runs kept in a local LibSQL (SQLite) file.
+- **Traced end to end.** Each run is one trace in Studio and, with keys set, in Langfuse. Every span is labelled with its agent role, feature id and run id, and each run logs its tokens and cost per agent. See [docs/observability.md](docs/observability.md).
 - **Claude models through Mastra's model router.** Model names live in `src/mastra/models.ts`, so switching a model or provider is a one-line change.
 
 ## Layout
 
 ```
 src/mastra/
-  index.ts              Mastra instance: agents, workflows, storage
+  index.ts              Mastra instance: agents, workflows, storage, observability
   models.ts             model choice per agent
   config.ts             starter app list, repo root, loop limit
   agents/               product, testing, coder (instructions and models)
   schemas/handoffs.ts   Zod contracts between steps
   checks/               typecheck, lint, Vitest JSON report, git diff
+  observability/        tracing setup, span labels, per-agent cost report, Langfuse
   steps/                spec approval gate and the M0 agent stubs
   workflows/            feature-factory and check-app
+docs/                   observability guide
 tests/                  tests for the factory itself
 apps/todo/              starter app the agents change (Vite, React, Vitest)
 ```
@@ -57,7 +60,7 @@ apps/todo/              starter app the agents change (Vite, React, Vitest)
 | `pnpm check` | everything below, plus each starter app's own checks |
 | `pnpm typecheck` | `tsc --noEmit` for the factory |
 | `pnpm lint` | ESLint for the whole repo |
-| `pnpm test` | factory tests (schemas, report parsing, both workflows) |
+| `pnpm test` | factory tests (schemas, report parsing, both workflows, tracing) |
 | `pnpm test:apps` | each starter app's tests |
 
 ## Environment
@@ -66,6 +69,8 @@ apps/todo/              starter app the agents change (Vite, React, Vitest)
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | M1 | Claude models for the agents |
 | `GITHUB_TOKEN` | M1 | Fine-grained token for this repo only, with Contents and Pull requests set to read and write, so the factory can push a branch and open a pull request |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | optional | Send traces to Langfuse as well as Studio |
+| `TRACE_SAMPLE_RATE` | optional | Share of runs to trace, 0 to 1 (default: every run) |
 | `BASE_BRANCH` | optional | Branch the diff check compares against (default `main`) |
 
 ## Milestones
