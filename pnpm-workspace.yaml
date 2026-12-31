@@ -1,5 +1,6 @@
 packages:
   - apps/*
+  - office
 
 onlyBuiltDependencies:
   - esbuild
