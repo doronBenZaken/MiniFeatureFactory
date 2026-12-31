@@ -8,7 +8,7 @@ import { runCommand, tail } from './run-command';
 import { toTestReport } from './vitest-report';
 
 /**
- * Deterministic checks the workflow runs as plain steps. Agents never get a shell:
+ * Deterministic checks the workflow runs as plain steps. `root` is the checkout to run in. Agents never get a shell:
  * they get these results as typed data.
  */
 
@@ -34,8 +34,8 @@ export const DiffCheck = z.object({
 });
 export type DiffCheck = z.infer<typeof DiffCheck>;
 
-async function pnpmExec(app: AppName, args: string[]): Promise<CommandCheck> {
-  const result = await runCommand('pnpm', ['exec', ...args], { cwd: appDir(app) });
+async function pnpmExec(app: AppName, args: string[], root?: string): Promise<CommandCheck> {
+  const result = await runCommand('pnpm', ['exec', ...args], { cwd: appDir(app, root) });
   return {
     ok: result.exitCode === 0,
     exitCode: result.exitCode,
@@ -43,23 +43,23 @@ async function pnpmExec(app: AppName, args: string[]): Promise<CommandCheck> {
   };
 }
 
-export function runTypecheck(app: AppName): Promise<CommandCheck> {
-  return pnpmExec(app, ['tsc', '--noEmit']);
+export function runTypecheck(app: AppName, root?: string): Promise<CommandCheck> {
+  return pnpmExec(app, ['tsc', '--noEmit'], root);
 }
 
-export function runLint(app: AppName): Promise<CommandCheck> {
-  return pnpmExec(app, ['eslint', '.']);
+export function runLint(app: AppName, root?: string): Promise<CommandCheck> {
+  return pnpmExec(app, ['eslint', '.'], root);
 }
 
 /** Runs the app's whole Vitest suite with the JSON reporter and parses the result. */
-export async function runTests(app: AppName): Promise<TestCheck> {
+export async function runTests(app: AppName, root?: string): Promise<TestCheck> {
   const outDir = await mkdtemp(path.join(tmpdir(), 'factory-vitest-'));
   const outFile = path.join(outDir, 'report.json');
   try {
     const result = await runCommand(
       'pnpm',
       ['exec', 'vitest', 'run', '--reporter=json', `--outputFile=${outFile}`],
-      { cwd: appDir(app) },
+      { cwd: appDir(app, root) },
     );
     const output = tail(`${result.stdout}\n${result.stderr}`);
     let report: TestReport;
@@ -75,8 +75,7 @@ export async function runTests(app: AppName): Promise<TestCheck> {
 }
 
 /** The app's changes on this branch compared with BASE_BRANCH (git diff base...HEAD). */
-export async function getDiff(app: AppName, base: string = BASE_BRANCH): Promise<DiffCheck> {
-  const root = findRepoRoot();
+export async function getDiff(app: AppName, base: string = BASE_BRANCH, root: string = findRepoRoot()): Promise<DiffCheck> {
   const appPath = path.relative(root, appDir(app, root));
   const range = `${base}...HEAD`;
   const stat = await runCommand('git', ['diff', '--stat', range, '--', appPath], { cwd: root });
@@ -101,12 +100,13 @@ export function summarizeChecks(parts: Omit<AppChecks, 'ok'>): AppChecks {
   return { ok: parts.typecheck.ok && parts.lint.ok && parts.tests.ok, ...parts };
 }
 
-export async function runAllChecks(app: AppName): Promise<AppChecks> {
+/** `at` points the checks at a run's own worktree and base commit. Without it they use this checkout. */
+export async function runAllChecks(app: AppName, at?: { root: string; base: string }): Promise<AppChecks> {
   const [typecheck, lint, tests, diff] = await Promise.all([
-    runTypecheck(app),
-    runLint(app),
-    runTests(app),
-    getDiff(app),
+    runTypecheck(app, at?.root),
+    runLint(app, at?.root),
+    runTests(app, at?.root),
+    getDiff(app, at?.base, at?.root),
   ]);
   return summarizeChecks({ typecheck, lint, tests, diff });
 }

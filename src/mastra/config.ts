@@ -10,6 +10,9 @@ export type AppName = z.infer<typeof AppName>;
 /** Hard limit on build loop attempts (used from M2). */
 export const MAX_ITERATIONS = 3;
 
+/** Hard limit on model calls in one agent's turn. Mastra stops at 5 by default, too few to read, write and answer. */
+export const MAX_AGENT_STEPS = 60;
+
 /** Branch that diffs are taken against. */
 export const BASE_BRANCH = process.env.BASE_BRANCH ?? 'main';
 

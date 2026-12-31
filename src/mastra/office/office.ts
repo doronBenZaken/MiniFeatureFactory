@@ -1,7 +1,7 @@
 import type { Mastra } from '@mastra/core/mastra';
 import { STARTER_APPS } from '../config';
 import { FeatureSpec } from '../schemas/handoffs';
-import type { FactoryResult } from '../workflows/feature-factory';
+import type { FactoryResult } from '../schemas/result';
 import {
   ROLES,
   ROLE_NAMES,
@@ -71,10 +71,20 @@ export class Office {
       const decision = verdict[1]!.toLowerCase() as DecisionRequest['decision'];
       return this.decide({ app, runId: run.id, decision, notes: verdict[2]?.trim() || undefined });
     }
+    // Only while a spec waits: otherwise "edit ..." is the start of a feature request.
+    const edit = run?.status === 'waiting' ? /^\s*edit\b[\s:,.-]*(.*)$/is.exec(text) : null;
+    if (run && edit) {
+      const notes = edit[1]?.trim();
+      if (!notes) return this.say({ app, from: 'office', text: 'Say what to change, for example "edit: leave out sorting".' });
+      return this.decide({ app, runId: run.id, decision: 'edit', notes });
+    }
     if (/\?\s*$/.test(text) || /^\s*status\b/i.test(text)) {
       return this.say({ app, from: 'office', text: this.describe(app) });
     }
-    if (run && (run.status === 'running' || run.status === 'waiting')) {
+    if (run?.status === 'waiting') {
+      return this.say({ app, from: 'office', text: `The spec for "${run.request}" is waiting for you. Reply "approve", "reject", or "edit:" and what to change.` });
+    }
+    if (run?.status === 'running') {
       return this.say({
         app,
         from: 'office',
@@ -93,8 +103,12 @@ export class Office {
       return this.say({ app, from: 'office', text: 'That spec is no longer waiting for a decision.' });
     }
     run.status = 'running';
-    for (const stage of run.stages) if (stage.id === GATE) stage.status = 'done';
-    const card = this.messages.find((message) => message.spec?.runId === runId)?.spec;
+    for (const stage of run.stages) {
+      if (stage.id === GATE) stage.status = decision === 'edit' ? 'pending' : 'done';
+      else if (stage.id === 'product' && decision === 'edit') stage.status = 'active';
+    }
+    // An edited spec gets a new card, so answer the newest one.
+    const card = this.messages.filter((message) => message.spec?.runId === runId).at(-1)?.spec;
     if (card) card.decision = decision;
     this.changed();
     await this.follow(app, run, async () => {
@@ -157,7 +171,7 @@ export class Office {
     this.say({
       app,
       from: 'product',
-      text: ['The spec is ready for you.', ...spec.data.risks].join(' '),
+      text: ['The spec is ready for you. Approve or reject it, or reply "edit:" and what to change.', ...spec.data.risks].join(' '),
       spec: {
         runId: run.id,
         title: spec.data.title,
@@ -169,7 +183,7 @@ export class Office {
   private onEnd(app: string, run: RunState, end: { status: string; result?: FactoryResult; error?: unknown } | undefined): void {
     if (end?.status === 'suspended') return;
     if (end?.status !== 'success' || !end.result) return this.fail(app, run, end?.error);
-    const { outcome, checks, codeChange } = end.result;
+    const { outcome, checks, codeChange, notes, pullRequestUrl } = end.result;
     for (const stage of run.stages) if (stage.status !== 'done') stage.status = 'skipped';
     if (outcome === 'rejected') {
       run.status = 'rejected';
@@ -180,20 +194,24 @@ export class Office {
     const { passed, failed } = checks.tests.report;
     const word = (ok: boolean) => (ok ? 'passed' : 'failed');
     run.status = checks.ok ? 'done' : 'failed';
-    const last = run.stages.at(-1);
-    if (last && !checks.ok) last.status = 'failed';
+    const stage = run.stages.find(({ id }) => id === 'run-checks');
+    if (stage && !checks.ok) stage.status = 'failed';
     this.say({
       app,
       from: 'testing',
       text: `Typecheck ${word(checks.typecheck.ok)}, lint ${word(checks.lint.ok)}, ${passed} tests passed and ${failed.length} failed.`,
     });
+    const next = pullRequestUrl ? `The draft pull request is ready for your review: ${pullRequestUrl}` : notes;
+    if (next) this.say({ app, from: 'coder', text: next });
   }
 
   private fail(app: string, run: RunState, error: unknown): void {
     run.status = 'failed';
     const stage = run.stages.find((candidate) => candidate.status !== 'done') ?? run.stages.at(-1);
     if (stage) stage.status = 'failed';
-    const reason = error instanceof Error ? error.message : error ? String(error) : 'No reason was given.';
+    // Mastra hands a failed run's error over as a plain object, not an Error.
+    const { message } = (error ?? {}) as { message?: string };
+    const reason = message ?? (error ? String(error) : 'No reason was given.');
     this.say({ app, from: 'office', text: `The run stopped at "${stage?.label}". ${reason}` });
   }
 

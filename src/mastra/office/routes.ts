@@ -9,14 +9,14 @@ import { ROLES, type OfficeSnapshot } from './protocol';
  * The 3D office's own endpoints on the Mastra server (port 4111):
  *   GET  /office/events    the whole office as server-sent events, one snapshot per change
  *   POST /office/chat      a message to a team or to one agent
- *   POST /office/decision  approve or reject a waiting spec
+ *   POST /office/decision  approve, edit or reject a waiting spec
  */
 
 const ChatBody = z.object({ app: AppName, to: z.enum(ROLES).optional(), text: z.string().trim().min(1).max(4000) });
 const DecisionBody = z.object({
   app: AppName,
   runId: z.string().min(1),
-  decision: z.enum(['approve', 'reject']),
+  decision: z.enum(['approve', 'reject', 'edit']),
   notes: z.string().max(2000).optional(),
 });
 
