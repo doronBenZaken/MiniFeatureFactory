@@ -10,12 +10,15 @@
   },
   "scripts": {
     "dev": "mastra dev",
+    "office": "pnpm run \"/^(dev|office:web)$/\"",
+    "office:web": "pnpm --filter @factory/office dev",
+    "office:sample": "pnpm --filter @factory/office dev --open \"/?sample\"",
     "build": "mastra build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:apps": "pnpm --filter \"./apps/*\" test",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm --filter \"./apps/*\" check"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm --filter \"./apps/*\" --filter @factory/office check"
   },
   "dependencies": {
     "@mastra/core": "1.89.0",

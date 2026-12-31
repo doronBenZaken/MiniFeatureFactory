@@ -24,6 +24,22 @@ pnpm dev               # Mastra Studio at http://localhost:4111
 
 The agents (product, testing, coder) are listed under Agents. Chatting with them needs `ANTHROPIC_API_KEY`.
 
+## The 3D office
+
+```sh
+pnpm office            # Mastra server and the office together, at http://localhost:4120
+pnpm office:sample     # the office alone on scripted sample data, with three apps and the full team
+```
+
+Every app in `STARTER_APPS` gets a glass room with its own six-person team, and all teams share one dining and chill room. Agents walk to their desks when a run needs them and go back on a break when their part is done. Send a feature request in the chat to start a `feature-factory` run, approve or reject the spec there, or click an agent to talk to that one.
+
+- **It shows real runs.** `src/mastra/office/` reads the workflow's own stream events and sends each change to the page over server-sent events. A spec that was waiting when the server stopped is waiting again after a restart. Runs started in Studio don't show while they run.
+- **It doesn't pretend.** Agents with no workflow step yet stay on their break and say which milestone adds them. Steps that finish in milliseconds stay on screen for a few seconds so you can follow them.
+- **Talking to one agent** calls its Mastra agent, so it needs `ANTHROPIC_API_KEY`. Requests, approvals and status work without it.
+- **Adding an app** to `STARTER_APPS` adds its room. Adding a workflow step means adding it to `src/mastra/office/roster.ts`.
+
+All models are drawn in code with three.js, so there are no asset files. The idea of a cutaway office for agents comes from open source projects such as [Claw3D](https://github.com/iamlukethedev/Claw3D), [agent-floor](https://github.com/develop212/agent-floor), [agent-office-3d](https://github.com/vitormenoli/agent-office-3d) and [cubefarm](https://github.com/leonvanzyl/cubefarm). No code was copied from them.
+
 ## How it is built
 
 - **One workflow, not a supervisor.** The path from request to pull request is known in advance, so a `createWorkflow` pipeline keeps runs predictable, auditable and cheap to cap. Each agent becomes a step.
@@ -45,6 +61,8 @@ src/mastra/
   checks/               typecheck, lint, Vitest JSON report, git diff
   steps/                spec approval gate and the M0 agent stubs
   workflows/            feature-factory and check-app
+  office/               live state and chat for the 3D office
+office/                 the 3D office page (Vite, React, three.js)
 tests/                  tests for the factory itself
 apps/todo/              starter app the agents change (Vite, React, Vitest)
 ```
@@ -54,7 +72,9 @@ apps/todo/              starter app the agents change (Vite, React, Vitest)
 | Script | What it does |
 | --- | --- |
 | `pnpm dev` | Mastra Studio and API on port 4111 |
-| `pnpm check` | everything below, plus each starter app's own checks |
+| `pnpm office` | Mastra server plus the 3D office on port 4120 |
+| `pnpm office:sample` | the 3D office on sample data, no server needed |
+| `pnpm check` | everything below, plus the office's and each starter app's own checks |
 | `pnpm typecheck` | `tsc --noEmit` for the factory |
 | `pnpm lint` | ESLint for the whole repo |
 | `pnpm test` | factory tests (schemas, report parsing, both workflows) |
