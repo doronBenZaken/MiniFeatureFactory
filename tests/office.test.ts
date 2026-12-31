@@ -1,14 +1,19 @@
 import { Mastra } from '@mastra/core/mastra';
 import { InMemoryStore } from '@mastra/core/storage';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { coderAgent } from '../src/mastra/agents/coder';
+import { productAgent } from '../src/mastra/agents/product';
+import { testingAgent } from '../src/mastra/agents/testing';
 import { Office } from '../src/mastra/office/office';
 import type { AgentStatus, OfficeSnapshot, Role } from '../src/mastra/office/protocol';
 import { featureFactoryWorkflow } from '../src/mastra/workflows/feature-factory';
-
-const request = 'Let users add a due date to a todo and sort by it.';
+import { goodScript, request, spec, startFactory } from './factory-fixture';
 
 function newMastra() {
-  return new Mastra({ workflows: { featureFactoryWorkflow }, storage: new InMemoryStore() });
+  return new Mastra({
+    agents: { productAgent, testingAgent, coderAgent },
+    workflows: { featureFactoryWorkflow }, storage: new InMemoryStore(),
+  });
 }
 
 function statuses(snapshot: OfficeSnapshot): Record<Role, AgentStatus> {
@@ -16,7 +21,11 @@ function statuses(snapshot: OfficeSnapshot): Record<Role, AgentStatus> {
 }
 
 describe('office', () => {
-  afterEach(() => vi.unstubAllEnvs());
+  let factory: Awaited<ReturnType<typeof startFactory>> | undefined;
+  beforeEach(async () => {
+    factory = await startFactory(goodScript());
+  });
+  afterEach(() => factory?.stop());
 
   it('calls the team in, waits for you, then sends everyone back on a break', async () => {
     const office = new Office(newMastra());
@@ -30,16 +39,25 @@ describe('office', () => {
     let now = office.snapshot();
     expect(now.apps[0]!.run?.status).toBe('waiting');
     expect(statuses(now)).toEqual({ product: 'waiting', testing: 'ready', coder: 'ready', ux: 'idle', reviewer: 'idle', docs: 'idle' });
-    expect(now.messages.at(-1)?.spec?.title).toBe(request);
+    expect(now.messages.at(-1)?.spec?.title).toBe(spec.title);
 
     await office.chat({ app: 'todo', text: 'approve' });
     now = office.snapshot();
     expect(now.apps[0]!.run?.status).toBe('done');
     expect(now.messages.find((m) => m.spec)?.spec?.decision).toBe('approve');
-    expect(now.messages.at(-1)?.text).toMatch(/Typecheck passed, lint passed, \d+ tests passed and 0 failed/);
+    expect(now.messages.at(-1)?.text).toContain('GITHUB_TOKEN is not set');
+    expect(now.messages.at(-2)?.text).toMatch(/Typecheck passed, lint passed, \d+ tests passed and 0 failed/);
     expect(new Set(Object.values(statuses(now)))).toEqual(new Set(['idle']));
     expect(new Set(working)).toEqual(
-      new Set(['Writing the spec', 'Writing failing tests', 'Making the tests pass', 'Running typecheck, lint and tests']),
+      new Set([
+        'Writing the spec',
+        'Setting up a branch for this run',
+        'Writing failing tests',
+        'Checking that the new tests fail',
+        'Making the tests pass',
+        'Running typecheck, lint and tests',
+        'Opening the draft pull request',
+      ]),
     );
   });
 
@@ -56,6 +74,33 @@ describe('office', () => {
     expect(office.snapshot().apps[0]!.run?.status).toBe('rejected');
   });
 
+  it('sends an edit back to the product agent and shows the new spec', async () => {
+    const script = goodScript();
+    script.product.push({ answer: { ...spec, title: 'Shorter title' } });
+    factory!.stop();
+    factory = await startFactory(script);
+    const office = new Office(newMastra());
+    await office.chat({ app: 'todo', text: request });
+    await office.chat({ app: 'todo', text: 'edit: shorten the title' });
+
+    const now = office.snapshot();
+    expect(now.apps[0]!.run?.status).toBe('waiting');
+    expect(statuses(now).product).toBe('waiting');
+    expect(now.messages.flatMap((m) => (m.spec ? [[m.spec.title, m.spec.decision]] : []))).toEqual([
+      [spec.title, 'edit'],
+      ['Shorter title', undefined],
+    ]);
+  });
+
+  it('says why a run stopped', async () => {
+    factory!.stop();
+    factory = await startFactory({ product: [], testing: [], coder: [] });
+    const office = new Office(newMastra());
+    await office.chat({ app: 'todo', text: request });
+    expect(office.snapshot().apps[0]!.run?.status).toBe('failed');
+    expect(office.snapshot().messages.at(-1)?.text).toBe('The run stopped at "Spec". No reply left for product');
+  });
+
   it('answers questions without starting a run, and takes one request at a time', async () => {
     const office = new Office(newMastra());
     await office.chat({ app: 'todo', text: 'What is everyone up to today?' });
@@ -64,7 +109,7 @@ describe('office', () => {
     await office.chat({ app: 'todo', text: request });
     await office.chat({ app: 'todo', text: 'Also add a dark theme to the app' });
     expect(office.snapshot().apps[0]!.run?.request).toBe(request);
-    expect(office.snapshot().messages.at(-1)?.text).toContain('busy');
+    expect(office.snapshot().messages.at(-1)?.text).toContain('waiting for you');
   });
 
   it('says plainly when an agent cannot talk', async () => {

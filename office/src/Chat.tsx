@@ -81,7 +81,7 @@ export function Chat({ source, apps, messages, target, onTarget }: Props) {
                   ))}
                 </ul>
                 {message.spec.decision ? (
-                  <span>{message.spec.decision === 'approve' ? 'You approved this' : 'You rejected this'}</span>
+                  <span>{{ approve: 'You approved this', reject: 'You rejected this', edit: 'You asked for changes' }[message.spec.decision]}</span>
                 ) : (
                   <div>
                     {(['approve', 'reject'] as const).map((decision) => (

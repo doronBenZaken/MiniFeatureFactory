@@ -59,7 +59,7 @@ export interface SpecCard {
   title: string;
   criteria: string[];
   /** Missing until you decide. */
-  decision?: 'approve' | 'reject';
+  decision?: 'approve' | 'reject' | 'edit';
 }
 
 export interface ChatMessage {
@@ -87,6 +87,7 @@ export interface ChatRequest {
 export interface DecisionRequest {
   app: string;
   runId: string;
-  decision: 'approve' | 'reject';
+  /** `edit` needs notes that say what to change. */
+  decision: 'approve' | 'reject' | 'edit';
   notes?: string;
 }

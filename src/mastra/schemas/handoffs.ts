@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 /**
- * Typed handoffs between workflow steps. Each agent returns one of these through
- * structured output, so the next step gets checked data instead of free text.
- * M0 covers the MVP agents (product, testing, coder) and the test report.
+ * Typed handoffs between workflow steps. Agents answer through structured output, so the
+ * next step gets checked data instead of free text. Anything a plain step can measure
+ * (files changed, tests that ran) is measured, not taken from the agent's word.
  * Review, UxSpec and DocsUpdate arrive with their agents in M2 and M3.
  */
 
@@ -44,14 +44,14 @@ export const FeatureSpec = z
   });
 export type FeatureSpec = z.infer<typeof FeatureSpec>;
 
-/** Testing agent output: the failing tests it wrote, grouped by the criterion each one checks. */
+/** The failing tests, grouped by the criterion each one checks. Files come from git, names from Vitest. */
 export const TestSuite = z.object({
   filesChanged: z.array(z.string()),
   testsByAc: z.record(AcId, z.array(z.string())),
 });
 export type TestSuite = z.infer<typeof TestSuite>;
 
-/** Coder agent output: what it changed and what the reviewer should look at. */
+/** The coder's change: files come from git, the rest from the agent. What it changed and what the reviewer should look at. */
 export const CodeChange = z.object({
   filesChanged: z.array(z.string()),
   summary: z.string(),
@@ -66,3 +66,11 @@ export const TestReport = z.object({
   acCoverage: z.record(AcId, z.array(z.string())),
 });
 export type TestReport = z.infer<typeof TestReport>;
+
+/** What the testing agent itself returns. */
+export const TestingAnswer = z.object({
+  tests: z.array(z.object({ acId: AcId, name: z.string().min(1) })).min(1),
+});
+
+/** What the coder agent itself returns. */
+export const CoderAnswer = CodeChange.omit({ filesChanged: true });

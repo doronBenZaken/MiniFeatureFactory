@@ -7,9 +7,12 @@ import type { Role, StageState } from './protocol';
 export const STAGES: readonly (Pick<StageState, 'id' | 'label' | 'role'> & { activity: string })[] = [
   { id: 'product', label: 'Spec', role: 'product', activity: 'Writing the spec' },
   { id: 'spec-approval-gate', label: 'Your approval', role: 'product', activity: 'Waiting for your approval' },
+  { id: 'create-branch', label: 'Branch', role: 'testing', activity: 'Setting up a branch for this run' },
   { id: 'tests-first', label: 'Tests first', role: 'testing', activity: 'Writing failing tests' },
+  { id: 'confirm-red', label: 'Confirm they fail', role: 'testing', activity: 'Checking that the new tests fail' },
   { id: 'coder', label: 'Code', role: 'coder', activity: 'Making the tests pass' },
   { id: 'run-checks', label: 'Checks', role: 'testing', activity: 'Running typecheck, lint and tests' },
+  { id: 'open-pull-request', label: 'Pull request', role: 'coder', activity: 'Opening the draft pull request' },
 ];
 
 /** Team members with no workflow step yet, and the README milestone that adds them. */
