@@ -40,6 +40,8 @@ Every app in `STARTER_APPS` gets a glass room with its own six-person team, and 
 
 All models are drawn in code with three.js, so there are no asset files. The idea of a cutaway office for agents comes from open source projects such as [Claw3D](https://github.com/iamlukethedev/Claw3D), [agent-floor](https://github.com/develop212/agent-floor), [agent-office-3d](https://github.com/vitormenoli/agent-office-3d) and [cubefarm](https://github.com/leonvanzyl/cubefarm). No code was copied from them.
 
+Every push to `main` that changes the office also publishes it on sample data at https://doronbenzaken.github.io/MiniFeatureFactory/office/, next to the todo app (`.github/workflows/deploy-pages.yml`). That copy has no server behind it: the team is scripted and no AI runs.
+
 ## How it is built
 
 - **One workflow, not a supervisor.** The path from request to pull request is known in advance, so a `createWorkflow` pipeline keeps runs predictable, auditable and cheap to cap. Each agent becomes a step.
