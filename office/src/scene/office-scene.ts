@@ -354,13 +354,15 @@ export class OfficeScene {
     const { clientWidth: w, clientHeight: h } = this.container;
     const point = new THREE.Vector3();
     const near = this.camera.position.distanceTo(this.controls.target) < 30;
+    // On a phone, three teams' full labels would cover each other, so wide views show names only.
+    const roomy = w > 600 || this.plan.rooms.some((room) => room.app === this.view);
     for (const { person, state, label } of this.workers.values()) {
       const active = state.status !== 'idle' && state.status !== 'ready';
       const inView = this.view === person.app && state.status === 'ready' && near;
       const show = active || inView || person === this.hovered;
       label.hidden = !show;
       if (!show) continue;
-      label.classList.toggle('full', active || person === this.hovered);
+      label.classList.toggle('full', (active && roomy) || person === this.hovered);
       const top = person.root.position;
       point.set(top.x, person.place.pose === 'sit' && !person.walking ? 1.5 : person.waving ? 1.72 : 1.5, top.z).project(this.camera);
       label.style.transform = `translate(${((point.x + 1) / 2) * w}px, ${((1 - point.y) / 2) * h}px) translate(-50%, -100%)`;

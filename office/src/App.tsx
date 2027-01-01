@@ -63,7 +63,7 @@ export function App() {
         {noWebGL && <p className="notice">This browser can't draw 3D. The chat still works.</p>}
         <header>
           <h1>Feature factory office</h1>
-          <p>{sample ? 'Sample data, scripted agents' : connection === 'live' ? 'Live from your Mastra server' : 'Not connected'}</p>
+          <p>{sample ? 'Sample data, no AI is running' : connection === 'live' ? 'Live from your Mastra server' : 'Not connected'}</p>
         </header>
         <button type="button" className="mood" onClick={() => setEvening(!evening)}>
           {evening ? 'Day' : 'Evening'}

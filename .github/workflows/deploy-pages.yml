@@ -1,12 +1,17 @@
-name: Deploy todo app to GitHub Pages
+name: Deploy to GitHub Pages
+
+# One site, two pages: the todo app at the root and the 3D office on sample data under office/.
+# Pages replaces the whole site on every deploy, so both are always built together.
 
 on:
   push:
     branches: [main]
     paths:
       - 'apps/todo/**'
+      - 'office/**'
+      - 'src/mastra/office/protocol.ts'
       - 'pnpm-lock.yaml'
-      - '.github/workflows/deploy-todo.yml'
+      - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -34,19 +39,24 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Typecheck, lint and test the todo app
-        run: pnpm --filter @starter/todo check
+      - name: Typecheck, lint and test both pages
+        run: pnpm --filter @starter/todo --filter @factory/office check
 
       - id: pages
         uses: actions/configure-pages@v6
 
-      # Pages serves the site under /<repo name>/, so assets need that base path.
+      # Pages serves the site under /<repo name>/, so the todo app's assets need that base path.
+      # The office uses relative paths and works in any folder.
       - name: Build
-        run: pnpm --filter @starter/todo build --base="${{ steps.pages.outputs.base_path }}/"
+        run: |
+          pnpm --filter @starter/todo build --base="${{ steps.pages.outputs.base_path }}/"
+          pnpm --filter @factory/office build:sample
+          cp -r apps/todo/dist site
+          cp -r office/dist site/office
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: apps/todo/dist
+          path: site
 
   deploy:
     needs: build
